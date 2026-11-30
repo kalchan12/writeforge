@@ -57,6 +57,7 @@ export function RevisionPanel({
     try {
       const result = await executeRevision(currentText, {
         profile: activeProfile,
+        provider: useMock ? "mock" : "ollama",
         model,
         endpointUrl,
         useMock,

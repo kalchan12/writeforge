@@ -13,7 +13,6 @@ export interface AnalysisResult {
   document_id?: string | null;
   metrics: Record<string, MetricResult>;
   metadata: Record<string, unknown>;
-  created_at: string;
 }
 
 export interface MetricBaseline {
@@ -65,7 +64,7 @@ export interface TransitionScore {
   to_index: number;
   jaccard_similarity: number;
   overlap_coefficient: number;
-  shared_content_words: string[];
+  shared_terms: string[];
   is_abrupt_shift: boolean;
 }
 

@@ -9,7 +9,7 @@ from rightforge.analysis.perplexity import PerplexityAnalyzer
 from rightforge.analysis.semantics import SemanticCoherenceAnalyzer
 from rightforge.analysis.stylometry import StylometryAnalyzer
 from rightforge.models.ai_detection import AIDetectionReport, AISignal
-from rightforge.models.document import Document
+from rightforge.models.document import Document, MetricResult
 from rightforge.text.ai_markers import (
     AI_SIGNATURE_PHRASES,
     AI_SIGNATURE_WORDS,
@@ -45,10 +45,31 @@ class AIDetector(BaseAnalyzer):
         self._stylometry_analyzer = StylometryAnalyzer()
         self._coherence_analyzer = SemanticCoherenceAnalyzer()
 
-    def analyze(self, target: Document | str) -> list:
-        """Satisfy BaseAnalyzer interface — delegates to detect()."""
+    def analyze(self, target: Document | str) -> list[MetricResult]:
+        """Satisfy BaseAnalyzer interface by emitting composite and signal MetricResults."""
         report = self.detect(target)
-        return []
+        metrics = [
+            MetricResult(
+                name="ai_score",
+                value=report.ai_score,
+                description="Composite AI probability score (0.0 = human, 1.0 = AI)",
+            ),
+            MetricResult(
+                name="ai_score_percent",
+                value=report.ai_score_percent,
+                description="Composite AI probability as integer percentage (0-100)",
+            ),
+        ]
+        for sig in report.signals:
+            slug = re.sub(r"[^a-z0-9]+", "_", sig.name.lower()).strip("_")
+            metrics.append(
+                MetricResult(
+                    name=f"ai_signal_{slug}",
+                    value=sig.sub_score,
+                    description=sig.description,
+                )
+            )
+        return metrics
 
     def detect(self, target: Document | str) -> AIDetectionReport:
         """Run all analyzers and compute composite AI detection score."""

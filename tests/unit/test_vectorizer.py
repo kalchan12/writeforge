@@ -1,6 +1,8 @@
 """Deterministic unit tests for StylometricVectorizer."""
 
-import numpy as np
+import pytest
+
+np = pytest.importorskip("numpy")
 from rightforge.ml.vectorizer import FEATURE_NAMES, StylometricVectorizer
 from rightforge.models.document import Document
 

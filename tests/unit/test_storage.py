@@ -16,8 +16,16 @@ def test_database_manager_initialization():
 
 def test_document_save_and_retrieval():
     """Verify documents can be saved, listed, and queried by ID."""
+    from datetime import datetime, timezone
+
     db = DatabaseManager(db_path=":memory:")
-    doc = Document(id="doc-test-1", text="Sample prose for persistence.", metadata={"genre": "fiction"})
+    created = datetime(2025, 1, 15, 12, 30, tzinfo=timezone.utc)
+    doc = Document(
+        id="doc-test-1",
+        text="Sample prose for persistence.",
+        metadata={"genre": "fiction"},
+        created_at=created,
+    )
 
     saved = db.save_document(doc)
     assert saved.id == "doc-test-1"
@@ -27,6 +35,7 @@ def test_document_save_and_retrieval():
     assert retrieved.id == "doc-test-1"
     assert retrieved.text == "Sample prose for persistence."
     assert retrieved.metadata["genre"] == "fiction"
+    assert retrieved.created_at == created
 
     non_existent = db.get_document("non-existent-id")
     assert non_existent is None
@@ -34,6 +43,7 @@ def test_document_save_and_retrieval():
     docs = db.list_documents()
     assert len(docs) == 1
     assert docs[0].id == "doc-test-1"
+    assert docs[0].created_at == created
     db.close()
 
 

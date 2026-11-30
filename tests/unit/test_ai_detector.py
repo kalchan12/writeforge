@@ -64,3 +64,12 @@ def test_ai_detector_human_prose():
     report = detector.detect(human_text)
     assert report.ai_score_percent <= 35.0
     assert report.verdict == "Likely Human"
+
+
+def test_ai_detector_analyze_returns_metric_results():
+    detector = AIDetector()
+    metrics = detector.analyze("We must delve into the rich tapestry of innovation.")
+    assert len(metrics) >= 2
+    names = {m.name for m in metrics}
+    assert "ai_score" in names
+    assert "ai_score_percent" in names

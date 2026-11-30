@@ -3,6 +3,8 @@
  */
 
 import {
+  AIDetectionReport,
+  AISignal,
   AnalysisResult,
   AuthorProfile,
   ConsistencyReport,
@@ -12,22 +14,7 @@ import {
   SemanticCoherenceReport,
 } from "../types/api";
 
-export interface AISignal {
-  name: string;
-  raw_value: number;
-  sub_score: number;
-  weight: number;
-  description: string;
-}
-
-export interface AIDetectionReport {
-  ai_score: number;
-  ai_score_percent: number;
-  verdict: string;
-  confidence: string;
-  signals: AISignal[];
-  summary: string;
-}
+export type { AIDetectionReport, AISignal };
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
