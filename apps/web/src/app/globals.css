@@ -1,11 +1,14 @@
 :root {
-  --bg-color: #0f1117;
-  --card-bg: #1a1d27;
+  --bg-color: #0b0e14;
+  --card-bg: #141923;
+  --card-elevated: #1a2130;
   --text-main: #f0f2f5;
   --text-muted: #9aa0a6;
-  --border-color: #2d3345;
+  --border-color: #273043;
   --accent-color: #4f80ff;
   --success-color: #34d399;
+  --warning-color: #eab308;
+  --danger-color: #ef4444;
 }
 
 * {
@@ -20,4 +23,36 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.6;
   min-height: 100vh;
+}
+
+textarea,
+input,
+select,
+button {
+  font-family: inherit;
+}
+
+textarea:focus,
+input:focus,
+select:focus {
+  outline: 2px solid rgba(79, 128, 255, 0.45);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-color);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a455e;
 }

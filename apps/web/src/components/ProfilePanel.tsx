@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AuthorProfile, ConsistencyReport } from "../types/api";
-import { createProfile, compareProfile } from "../lib/api";
+import { createProfile, compareProfile, listProfiles } from "../lib/api";
 
 interface ProfilePanelProps {
   currentText: string;
@@ -24,9 +24,18 @@ export function ProfilePanel({
   );
   const [isCreating, setIsCreating] = useState(false);
   const [isComparing, setIsComparing] = useState(false);
+  const [savedProfiles, setSavedProfiles] = useState<AuthorProfile[]>([]);
   const [comparisonReport, setComparisonReport] =
     useState<ConsistencyReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listProfiles()
+      .then((profiles) => setSavedProfiles(profiles))
+      .catch(() => {
+        // Ignore offline initial fetch failure; handled by global status indicator
+      });
+  }, []);
 
   const handleCreateProfile = async () => {
     if (!authorName.trim() || !doc1.trim()) {
@@ -43,6 +52,7 @@ export function ProfilePanel({
       const profile = await createProfile(authorName.trim(), docs);
       onProfileSelect(profile);
       setComparisonReport(null);
+      setSavedProfiles((prev) => [profile, ...prev.filter((p) => p.id !== profile.id)]);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to create profile");
     } finally {
@@ -247,6 +257,45 @@ export function ProfilePanel({
             >
               {isCreating ? "Constructing Profile..." : "Create & Activate Profile"}
             </button>
+
+            {savedProfiles.length > 0 && (
+              <div
+                style={{
+                  marginTop: "0.5rem",
+                  paddingTop: "0.75rem",
+                  borderTop: "1px solid var(--border-color, #2d3345)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.5rem",
+                }}
+              >
+                <span style={{ fontSize: "0.78rem", color: "var(--text-muted, #9aa0a6)" }}>
+                  Saved Author Profiles ({savedProfiles.length}):
+                </span>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                  {savedProfiles.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        onProfileSelect(p);
+                        setComparisonReport(null);
+                      }}
+                      style={{
+                        backgroundColor: "#12151f",
+                        border: "1px solid var(--border-color, #2d3345)",
+                        color: "#f0f2f5",
+                        borderRadius: "6px",
+                        padding: "0.35rem 0.7rem",
+                        fontSize: "0.8rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {p.author_name} ({p.document_count} docs)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
