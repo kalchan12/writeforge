@@ -54,5 +54,13 @@ class MockLLMProvider(BaseLLMProvider):
 
         from rightforge.revision.humanizer import TextHumanizer
 
-        humanizer = TextHumanizer()
+        tone = "balanced"
+        if system_prompt:
+            lowered = system_prompt.lower()
+            if "relaxed, direct, conversational" in lowered:
+                tone = "casual"
+            elif "thoughtful editorial voice" in lowered:
+                tone = "editorial"
+
+        humanizer = TextHumanizer(tone=tone)
         return humanizer.humanize(source_text)

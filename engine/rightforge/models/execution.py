@@ -17,6 +17,18 @@ class RevisionExecutionResult(BaseModel):
     consistency_after: float | None = Field(
         default=None, description="Author consistency score after revision (if profile provided)"
     )
+    ai_score_before: int | None = Field(
+        default=None, description="AI probability percentage (0-100) before revision"
+    )
+    ai_score_after: int | None = Field(
+        default=None, description="AI probability percentage (0-100) after revision"
+    )
+    provider_used: str | None = Field(
+        default=None, description="Actual inference or local humanizer engine used"
+    )
+    model_used: str | None = Field(
+        default=None, description="Model identifier used for generation, if applicable"
+    )
     metrics_before: dict[str, float] = Field(
         default_factory=dict, description="Key surface and linguistic metrics prior to revision"
     )

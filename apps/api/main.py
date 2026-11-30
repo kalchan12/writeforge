@@ -134,14 +134,18 @@ class RevisionExecuteRequest(BaseModel):
     )
     model: str = Field(
         default="gemini-3.8-flash-low",
-        description="Model name (e.g. gemini-3.8-flash-low, gemini-3.7-flash-medium, llama3)",
+        description="Model name (e.g. gemini-3.8-flash-low, gemini-4-hydrogen-low, llama3)",
     )
     endpoint_url: str = Field(
         default="http://localhost:11434", description="Base URL for Ollama daemon if using ollama provider"
     )
+    tone: str = Field(
+        default="balanced",
+        description="Target humanization tone: 'balanced', 'casual', or 'editorial'",
+    )
     use_mock: bool = Field(
         default=False,
-        description="Whether to use deterministic mock execution (for testing and offline runs)",
+        description="Whether to use deterministic local TextHumanizer execution (for offline runs)",
     )
     outlier_threshold: float = Field(
         default=2.0, ge=0.5, le=5.0, description="Outlier threshold for profile comparison"
@@ -262,10 +266,14 @@ def plan_revision(request: RevisionPlanRequest) -> RevisionPlan:
 
 @app.post("/revision/execute", response_model=RevisionExecutionResult)
 def execute_revision(request: RevisionExecuteRequest) -> RevisionExecutionResult:
-    """Execute a style-conditioned revision via local LLM, verify metric shifts, and log execution."""
+    """Execute a style-conditioned revision via local LLM or deterministic humanizer, verify metric shifts, and log execution."""
     doc = Document(text=request.text, metadata=request.metadata)
+    provider_label = "local-humanizer"
+    model_label: str | None = None
+
     if request.use_mock or request.provider == "mock":
         provider = MockLLMProvider()
+        provider_label = "local-humanizer"
     elif request.provider == "ollama":
         ollama = OllamaProvider(
             model=request.model,
@@ -273,24 +281,32 @@ def execute_revision(request: RevisionExecuteRequest) -> RevisionExecutionResult
         )
         if ollama.is_available():
             provider = ollama
+            provider_label = "ollama"
+            model_label = request.model
         else:
             provider = MockLLMProvider()
+            provider_label = "local-humanizer (ollama unreachable)"
     else:
         # Default: Gemini via Antigravity CLI ('agy')
-        agy = AntigravityCLIProvider(
-            model=request.model or "gemini-3.8-flash-low",
-        )
+        selected_model = request.model or "gemini-3.8-flash-low"
+        agy = AntigravityCLIProvider(model=selected_model)
         if agy.is_available():
             provider = agy
+            provider_label = "antigravity"
+            model_label = selected_model
         else:
             # Fallback to local rule-governed TextHumanizer pipeline if CLI binary not found
             provider = MockLLMProvider()
+            provider_label = "local-humanizer (agy unavailable)"
 
     executor = RevisionExecutor(provider=provider)
     result = executor.execute(
         target=doc,
         profile=request.profile,
         outlier_threshold=request.outlier_threshold,
+        tone=request.tone,
+        provider_label=provider_label,
+        model_label=model_label,
     )
     if result.success:
         db.log_revision(result)

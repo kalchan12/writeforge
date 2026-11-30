@@ -133,10 +133,30 @@ export interface RevisionExecutionResult {
   plan: RevisionPlan;
   consistency_before?: number | null;
   consistency_after?: number | null;
+  ai_score_before?: number | null;
+  ai_score_after?: number | null;
+  provider_used?: string | null;
+  model_used?: string | null;
   metrics_before: Record<string, number>;
   metrics_after: Record<string, number>;
   success: boolean;
   error_message?: string | null;
+}
+
+export interface RevisionLogEntry {
+  id: string;
+  document_id?: string | null;
+  author_name?: string | null;
+  original_text: string;
+  revised_text: string;
+  plan: RevisionPlan;
+  consistency_before?: number | null;
+  consistency_after?: number | null;
+  metrics_before: Record<string, number>;
+  metrics_after: Record<string, number>;
+  success: boolean;
+  error_message?: string | null;
+  created_at: string;
 }
 
 export interface AISignal {
@@ -147,6 +167,14 @@ export interface AISignal {
   description: string;
 }
 
+export interface SentenceAIScore {
+  sentence_index: number;
+  text: string;
+  word_count: number;
+  ai_score: number;
+  reasons: string[];
+}
+
 export interface AIDetectionReport {
   ai_score: number;
   ai_score_percent: number;
@@ -154,4 +182,8 @@ export interface AIDetectionReport {
   confidence: string;
   signals: AISignal[];
   summary: string;
+  matched_words?: string[];
+  matched_phrases?: string[];
+  matched_starters?: string[];
+  sentence_scores?: SentenceAIScore[];
 }

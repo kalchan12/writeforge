@@ -1,7 +1,9 @@
 """Revision execution engine orchestrating LLM generation and post-revision verification."""
 
+from rightforge.analysis.ai_detector import AIDetector
 from rightforge.analysis.basic import BasicTextAnalyzer
 from rightforge.analysis.lexical import LexicalAnalyzer
+from rightforge.analysis.perplexity import PerplexityAnalyzer
 from rightforge.llm.base import BaseLLMProvider, MockLLMProvider
 from rightforge.llm.prompts import RevisionPromptBuilder
 from rightforge.models.document import Document
@@ -9,11 +11,13 @@ from rightforge.models.execution import RevisionExecutionResult
 from rightforge.models.profile import AuthorProfile
 from rightforge.models.revision import RevisionPlan
 from rightforge.profiles.comparator import ProfileComparator
+from rightforge.revision.humanizer import TextHumanizer
 from rightforge.revision.planner import RevisionPlanner
+from rightforge.text.ai_markers import detect_ai_lexical_markers
 
 
 class RevisionExecutor:
-    """Executes style-conditioned revisions via local LLM and verifies metric shifts."""
+    """Executes style-conditioned revisions via LLM or local pipeline and verifies metric shifts."""
 
     def __init__(
         self,
@@ -28,6 +32,8 @@ class RevisionExecutor:
         self.comparator = comparator if comparator is not None else ProfileComparator()
         self.basic_analyzer = BasicTextAnalyzer()
         self.lexical_analyzer = LexicalAnalyzer()
+        self.perplexity_analyzer = PerplexityAnalyzer()
+        self.ai_detector = AIDetector()
 
     def execute(
         self,
@@ -35,8 +41,11 @@ class RevisionExecutor:
         profile: AuthorProfile | None = None,
         plan: RevisionPlan | None = None,
         outlier_threshold: float = 2.0,
+        tone: str = "balanced",
+        provider_label: str | None = None,
+        model_label: str | None = None,
     ) -> RevisionExecutionResult:
-        """Run controlled revision and assess empirical consistency shifts."""
+        """Run controlled revision and assess empirical consistency & AI-score shifts."""
         text = target.text if isinstance(target, Document) else target
         doc_id = target.id if isinstance(target, Document) else None
 
@@ -51,6 +60,8 @@ class RevisionExecutor:
                 original_text=text,
                 revised_text="",
                 plan=empty_plan,
+                provider_used=provider_label,
+                model_used=model_label,
                 success=False,
                 error_message="Document text is empty; cannot execute revision.",
             )
@@ -64,8 +75,11 @@ class RevisionExecutor:
             )
         )
 
-        # 2. Extract baseline metrics and consistency prior to revision
+        # 2. Extract baseline metrics, AI score, and consistency prior to revision
         metrics_before = self._extract_snapshot_metrics(text)
+        ai_report_before = self.ai_detector.detect(text)
+        ai_score_before = ai_report_before.ai_score_percent
+
         consistency_before: float | None = None
         if profile is not None:
             pre_report = self.comparator.compare(
@@ -73,12 +87,20 @@ class RevisionExecutor:
             )
             consistency_before = pre_report.consistency_score
 
-        # 3. Formulate prompts
+        # 3. Formulate prompts with detected AI markers & tone guidance
         target_author = profile.author_name if profile else None
-        system_prompt = self.prompt_builder.build_system_prompt(target_author=target_author)
-        user_prompt = self.prompt_builder.build_user_prompt(text=text, plan=active_plan)
+        detected_markers = detect_ai_lexical_markers(text)
+        system_prompt = self.prompt_builder.build_system_prompt(
+            target_author=target_author,
+            tone=tone,
+        )
+        user_prompt = self.prompt_builder.build_user_prompt(
+            text=text,
+            plan=active_plan,
+            detected_markers=detected_markers,
+        )
 
-        # 4. Invoke LLM generation
+        # 4. Invoke generation
         try:
             revised_text = self.provider.generate(
                 prompt=user_prompt, system_prompt=system_prompt
@@ -91,14 +113,34 @@ class RevisionExecutor:
                 plan=active_plan,
                 consistency_before=consistency_before,
                 consistency_after=None,
+                ai_score_before=ai_score_before,
+                ai_score_after=None,
+                provider_used=provider_label,
+                model_used=model_label,
                 metrics_before=metrics_before,
                 metrics_after={},
                 success=False,
                 error_message=f"LLM generation failed: {err}",
             )
 
-        # 5. Extract metrics and consistency post-revision
+        # 5. Post-LLM lexical guard: clean any leftover banned AI tropes emitted by an LLM
+        # Skip when using a canned test response so deterministic mocks remain verbatim.
+        is_canned_mock = (
+            isinstance(self.provider, MockLLMProvider)
+            and self.provider.canned_response is not None
+        )
+        if revised_text and not is_canned_mock:
+            post_markers = detect_ai_lexical_markers(revised_text)
+            if post_markers["total_matches"] > 0:
+                revised_text = TextHumanizer(tone=tone).sanitize_ai_markers(revised_text)
+
+        # 6. Extract metrics, AI score, and consistency post-revision
         metrics_after = self._extract_snapshot_metrics(revised_text)
+        ai_score_after = (
+            self.ai_detector.detect(revised_text).ai_score_percent
+            if revised_text
+            else None
+        )
         consistency_after: float | None = None
         if profile is not None and revised_text:
             post_report = self.comparator.compare(
@@ -113,6 +155,10 @@ class RevisionExecutor:
             plan=active_plan,
             consistency_before=consistency_before,
             consistency_after=consistency_after,
+            ai_score_before=ai_score_before,
+            ai_score_after=ai_score_after,
+            provider_used=provider_label or type(self.provider).__name__,
+            model_used=model_label,
             metrics_before=metrics_before,
             metrics_after=metrics_after,
             success=True,
@@ -120,20 +166,27 @@ class RevisionExecutor:
         )
 
     def _extract_snapshot_metrics(self, text: str) -> dict[str, float]:
-        """Collect fundamental surface and linguistic metric values for before/after comparison."""
+        """Collect fundamental surface, cadence, and linguistic metric values for comparison."""
         if not text.strip():
             return {}
 
         basic = self.basic_analyzer.analyze(text)
         lexical = self.lexical_analyzer.analyze(text)
+        ppl = self.perplexity_analyzer.analyze_perplexity(text)
 
         metrics: dict[str, float] = {}
         for m in basic.metrics.values():
-            if m.name in ("word_count", "sentence_count", "avg_words_per_sentence"):
-                metrics[m.name] = m.value
+            if m.name in (
+                "word_count",
+                "sentence_count",
+                "avg_words_per_sentence",
+                "sentence_length_std_dev",
+            ):
+                metrics[m.name] = float(m.value)
 
         for m in lexical:
             if m.name in ("type_token_ratio", "long_word_ratio"):
-                metrics[m.name] = m.value
+                metrics[m.name] = float(m.value)
 
+        metrics["burstiness"] = ppl.burstiness
         return metrics

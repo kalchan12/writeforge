@@ -10,11 +10,13 @@ import {
   ConsistencyReport,
   PerplexityReport,
   RevisionExecutionResult,
+  RevisionLogEntry,
   RevisionPlan,
   SemanticCoherenceReport,
+  SentenceAIScore,
 } from "../types/api";
 
-export type { AIDetectionReport, AISignal };
+export type { AIDetectionReport, AISignal, SentenceAIScore };
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -132,6 +134,7 @@ export async function executeRevision(
     provider?: string;
     model?: string;
     endpointUrl?: string;
+    tone?: string;
     useMock?: boolean;
     outlierThreshold?: number;
   } = {}
@@ -142,9 +145,26 @@ export async function executeRevision(
     provider: options.provider || "antigravity",
     model: options.model || "gemini-3.8-flash-low",
     endpoint_url: options.endpointUrl || "http://localhost:11434",
+    tone: options.tone || "balanced",
     use_mock: options.useMock ?? false,
     outlier_threshold: options.outlierThreshold ?? 2.0,
   });
+}
+
+export async function listProfiles(): Promise<AuthorProfile[]> {
+  const res = await fetch(`${API_BASE}/profiles`);
+  if (!res.ok) {
+    throw new Error(`Failed to list profiles: HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function listRevisionLogs(): Promise<RevisionLogEntry[]> {
+  const res = await fetch(`${API_BASE}/revision/logs`);
+  if (!res.ok) {
+    throw new Error(`Failed to list revision logs: HTTP ${res.status}`);
+  }
+  return res.json();
 }
 
 export async function detectAI(

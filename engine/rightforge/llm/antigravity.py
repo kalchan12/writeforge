@@ -13,7 +13,7 @@ class AntigravityCLIProvider(BaseLLMProvider):
         self,
         model: str = "gemini-3.8-flash-low",
         cli_path: str | None = None,
-        timeout: float = 60.0,
+        timeout: float = 90.0,
     ) -> None:
         self.model = model
         self.timeout = timeout
@@ -69,5 +69,14 @@ class AntigravityCLIProvider(BaseLLMProvider):
             lines = output.splitlines()
             if len(lines) >= 3:
                 output = "\n".join(lines[1:-1]).strip()
+
+        # Strip wrapping quotes if the entire response was quoted
+        if len(output) >= 2 and (
+            (output.startswith('"') and output.endswith('"'))
+            or (output.startswith("'") and output.endswith("'"))
+        ):
+            inner = output[1:-1].strip()
+            if inner:
+                output = inner
 
         return output

@@ -86,3 +86,22 @@ def test_executor_provider_failure_handling():
     assert result.success is False
     assert result.revised_text == ""
     assert "Ollama connection timeout" in result.error_message
+
+
+def test_executor_populates_ai_scores_and_sanitizes_llm_markers():
+    """Verify executor computes ai_score_before/after and strips leftover AI markers from LLM output."""
+    provider = MockLLMProvider()
+    executor = RevisionExecutor(provider=provider)
+    source = (
+        "In today's fast-paced world, we must delve into the rich tapestry of innovation. "
+        "Furthermore, teams leverage synergy to seamlessly foster progress."
+    )
+    result = executor.execute(source, tone="casual", provider_label="local-humanizer")
+
+    assert result.success is True
+    assert result.provider_used == "local-humanizer"
+    assert result.ai_score_before is not None
+    assert result.ai_score_after is not None
+    assert result.ai_score_after < result.ai_score_before
+    assert "burstiness" in result.metrics_before
+    assert "burstiness" in result.metrics_after

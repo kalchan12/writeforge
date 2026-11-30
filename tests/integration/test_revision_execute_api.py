@@ -12,6 +12,7 @@ def test_revision_execute_endpoint_mock_success() -> None:
             "The analytical engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves. "
             "Mathematical calculations require rigorous discipline and uncompromising adherence to symbolic truth."
         ),
+        "tone": "casual",
         "use_mock": True,
     }
     response = client.post("/revision/execute", json=payload)
@@ -25,6 +26,9 @@ def test_revision_execute_endpoint_mock_success() -> None:
     assert "plan" in data
     assert "metrics_before" in data
     assert "metrics_after" in data
+    assert data["provider_used"] == "local-humanizer"
+    assert "ai_score_before" in data
+    assert "ai_score_after" in data
 
 
 def test_revision_execute_endpoint_with_profile_success() -> None:
