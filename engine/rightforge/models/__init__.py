@@ -1,6 +1,6 @@
 """Domain models for RightForge."""
 
-from rightforge.models.ai_detection import AIDetectionReport, AISignal
+from rightforge.models.ai_detection import AIDetectionReport, AISignal, SentenceAIScore
 from rightforge.models.comparison import ConsistencyReport, MetricDeviation
 from rightforge.models.document import AnalysisResult, Document, MetricResult
 from rightforge.models.execution import RevisionExecutionResult
@@ -24,6 +24,7 @@ __all__ = [
     "RevisionGoal",
     "RevisionPlan",
     "SemanticCoherenceReport",
+    "SentenceAIScore",
     "SentencePerplexity",
     "SentenceRevisionTarget",
     "TransitionScore",

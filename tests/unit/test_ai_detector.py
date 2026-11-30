@@ -73,3 +73,51 @@ def test_ai_detector_analyze_returns_metric_results():
     names = {m.name for m in metrics}
     assert "ai_score" in names
     assert "ai_score_percent" in names
+
+
+def test_ai_detector_short_and_casual_human_not_false_positive():
+    detector = AIDetector()
+    short_report = detector.detect("I walked to the store today and bought fresh coffee beans.")
+    assert short_report.ai_score_percent <= 35
+    assert short_report.verdict == "Likely Human"
+    assert short_report.confidence == "low"
+
+    casual_text = (
+        "Honestly, I didn't expect it to rain like that! "
+        "We were halfway up the trail when the sky turned dark, so we just ran back to the car. "
+        "Best worst hike ever."
+    )
+    casual_report = detector.detect(casual_text)
+    assert casual_report.ai_score_percent <= 35
+    assert casual_report.verdict == "Likely Human"
+
+
+def test_ai_detector_exposes_markers_and_sentence_scores():
+    detector = AIDetector()
+    ai_text = (
+        "In today's fast-paced world, we must leverage synergistic tools. "
+        "Furthermore, this serves as a testament to meticulous design. "
+        "I like coffee."
+    )
+    report = detector.detect(ai_text)
+    assert "leverage" in report.matched_words
+    assert "meticulous" in report.matched_words
+    assert "in today's fast-paced world" in report.matched_phrases
+    assert "Furthermore" in report.matched_starters
+    assert len(report.sentence_scores) == 3
+    assert report.sentence_scores[0].ai_score > report.sentence_scores[2].ai_score
+    assert len(report.sentence_scores[1].reasons) > 0
+
+
+def test_ai_detector_uniform_synthetic_scores_above_human():
+    detector = AIDetector()
+    uniform_ai = (
+        "Artificial intelligence is transforming many industries across the world. "
+        "Modern algorithms process large volumes of data with high precision. "
+        "These automated systems provide significant efficiencies for business operations. "
+        "Machine learning models continue to improve through extensive training datasets. "
+        "Organizations adopt advanced technologies to enhance operational productivity."
+    )
+    report = detector.detect(uniform_ai)
+    assert report.ai_score_percent >= 60
+    assert report.verdict == "Likely AI"

@@ -24,6 +24,11 @@ def test_ai_detect_endpoint_success():
     assert "summary" in data
     assert data["ai_score_percent"] > 50.0
     assert len(data["signals"]) > 0
+    assert "matched_words" in data
+    assert "matched_phrases" in data
+    assert "matched_starters" in data
+    assert "sentence_scores" in data
+    assert len(data["sentence_scores"]) >= 3
 
 
 def test_ai_detect_endpoint_empty_text():
